@@ -211,6 +211,7 @@ sequenceDiagram
         participant AS as :Assinatura
         participant PL as :PlanoAssinatura
         participant PG as :Pagamento
+        participant P as :Pedido
     end
     participant GP as :GeradorProtocolo
     box Fronteira externa
@@ -244,6 +245,8 @@ sequenceDiagram
     PG-->>AS: true
     AS->>AS: ativar(): void
     Note over AS: ativar() altera o status para ATIVA
+    AS->>P: aprovar(): void
+    Note over P: status do pedido passa para APROVADO
     AS-->>C: true
     C->>GP: gerar(): String
     GP-->>C: numeroProtocolo
@@ -416,6 +419,7 @@ Além das classes de domínio (Assinante, Assinatura, Pedido, ItemPedido, Prato,
 | `GeradorProtocolo` | Serviço | Gera o número de protocolo (passo 30). |
 | `ResumoAssinatura` | Objeto de transferência | Agrupa os dados da mensagem de confirmação (plano, refeições, periodicidade, endereço, previsão, protocolo). |
 | `StatusAssinatura` | Enumeração | `AGUARDANDO_PAGAMENTO`, `ATIVA`, `ENCERRADA`. |
+| `StatusPedido` | Enumeração | `EM_MONTAGEM`, `APROVADO` (passo 29: pedido aprovado após o pagamento). |
 | `CategoriaPrato` | Enumeração | `PRINCIPAL`, `ACOMPANHAMENTO`, `SOBREMESA`. |
 | `QuantidadeExcedidaException` | Exceção | Sinaliza o FA2. |
 
@@ -549,11 +553,19 @@ classDiagram
     }
 
     class Pedido {
+        -status : StatusPedido
         -dataCriacao : Date
         +Pedido()
         +adicionarItem(Prato prato) void
         +getComposicao() ItemPedido[]
         +getQuantidadeTotal() int
+        +aprovar() void
+    }
+
+    class StatusPedido {
+        <<enumeration>>
+        EM_MONTAGEM
+        APROVADO
     }
 
     class ItemPedido {
@@ -648,6 +660,7 @@ classDiagram
     Assinatura ..> ResumoAssinatura : cria
     Assinatura ..> QuantidadeExcedidaException : lança
     Pedido "1" *-- "1..*" ItemPedido : contém
+    Pedido --> StatusPedido
     ItemPedido "0..*" --> "1" Prato : refere-se a
     Prato --> CategoriaPrato
     Pagamento "0..*" --> "1" CartaoCredito : realizado com
@@ -668,7 +681,7 @@ classDiagram
 | `enviarCodigo`, `validarCodigo`, `invalidarCodigo` | `ServicoSMS` | Responsável pela verificação por SMS. |
 | `contratar`, `definirPreferencias`, `getPreferencias` | `Assinante` | O assinante contrata a assinatura (GRASP Creator) e conhece suas preferências. |
 | `adicionarRefeicoes`, `getComposicaoPedido`, `definirEndereco`, `calcularValorTotal`, `pagar`, `definirProtocolo`, `getResumoConfirmacao`, `encerrarSemAtivacao`, `alterarStatus`, `ativar` | `Assinatura` | Especialista na informação (GRASP Expert): conhece plano, pedido, endereço, pagamentos e status. |
-| `adicionarItem`, `getComposicao`, `getQuantidadeTotal` | `Pedido` | Conhece e cria seus itens. |
+| `adicionarItem`, `getComposicao`, `getQuantidadeTotal`, `aprovar` | `Pedido` | Conhece e cria seus itens e controla o próprio status (aprovado após o pagamento). |
 | `incrementarQuantidade` | `ItemPedido` | Conhece a própria quantidade. |
 | `getQuantidadeRefeicoes`, `getValor` | `PlanoAssinatura` | Conhece o limite de refeições e o valor. |
 | `autorizar(cvv)`, `registrar` | `Pagamento` | Solicita a própria autorização e registra o resultado. |
